@@ -1,5 +1,7 @@
 import DesignTokens
+import Foundation
 import Strata
+import SwiftUI
 import XCTest
 @testable import StrataShowcase
 
@@ -168,6 +170,35 @@ final class StrataShowcaseTests: XCTestCase {
         XCTAssertEqual(entry.title, "Financial")
         XCTAssertEqual(entry.platform, .universal)
         XCTAssertFalse(String(describing: entry.makeView()).isEmpty)
+    }
+    #endif
+
+    #if os(macOS) && canImport(PreviewHostKit) && canImport(FinPreviewCatalog)
+    @MainActor
+    func testFinancialPreviewHostImageRendererIsNonBlank() {
+        let view = DemoUIPreviewHostView(
+            rendersWithoutScrollView: true,
+            initialSelectedEntryID: "financial"
+        )
+        .frame(width: 1_720, height: 1_080, alignment: .topLeading)
+
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        renderer.proposedSize = ProposedViewSize(width: 1_720, height: 1_080)
+
+        guard let image = renderer.nsImage else {
+            XCTFail("ImageRenderer returned no NSImage")
+            return
+        }
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let data = cgImage.dataProvider?.data as Data? else {
+            XCTFail("ImageRenderer returned no raster data")
+            return
+        }
+
+        XCTAssertGreaterThan(cgImage.width, 0)
+        XCTAssertGreaterThan(cgImage.height, 0)
+        XCTAssertTrue(data.contains { $0 != 0 }, "Financial preview host must not be blank")
     }
     #endif
 }

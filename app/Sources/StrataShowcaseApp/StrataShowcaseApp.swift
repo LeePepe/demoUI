@@ -8,6 +8,9 @@ import StrataShowcase
 #if os(macOS)
 import AppKit
 import Darwin
+#if canImport(PreviewHostKit)
+import PreviewHostKit
+#endif
 #endif
 
 enum DemoUIMode: String, CaseIterable, Identifiable {
@@ -83,17 +86,35 @@ struct StrataShowcaseApp: App {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let receiptURL = directory.appendingPathComponent("preview-host-receipt.json")
-            let content = DemoUIPreviewHostView(receiptFileURL: receiptURL)
-                .frame(width: 1200, height: 860, alignment: .topLeading)
-            let renderer = ImageRenderer(content: content)
-            renderer.scale = 2
-            guard let image = renderer.nsImage,
-                  let tiff = image.tiffRepresentation,
-                  let bitmap = NSBitmapImageRep(data: tiff),
-                  let png = bitmap.representation(using: .png, properties: [:]) else {
-                throw ScreenshotExportError.renderingFailed("preview-host")
+            let receiptWriter = PreviewSelectionReceiptWriter(fileURL: receiptURL)
+            try receiptWriter.updateHostEnvironment(
+                speedMultiplier: .x1_0,
+                appearance: "dark",
+                allExpanded: true
+            )
+
+            let exports = [
+                (name: "preview-host", entryID: "financial"),
+                (name: "preview-host-strata", entryID: "strata")
+            ]
+            for export in exports {
+                let content = DemoUIPreviewHostView(
+                    rendersWithoutScrollView: true,
+                    initialSelectedEntryID: export.entryID,
+                    receiptFileURL: receiptURL
+                )
+                .frame(width: 1_720, height: 1_080, alignment: .topLeading)
+                let renderer = ImageRenderer(content: content)
+                renderer.scale = 2
+                renderer.proposedSize = ProposedViewSize(width: 1_720, height: 1_080)
+                guard let image = renderer.nsImage,
+                      let tiff = image.tiffRepresentation,
+                      let bitmap = NSBitmapImageRep(data: tiff),
+                      let png = bitmap.representation(using: .png, properties: [:]) else {
+                    throw ScreenshotExportError.renderingFailed(export.name)
+                }
+                try png.write(to: directory.appendingPathComponent("\(export.name).png"))
             }
-            try png.write(to: directory.appendingPathComponent("preview-host.png"))
             exit(0)
         } catch {
             fputs("Preview host export failed: \(error)\n", stderr)
