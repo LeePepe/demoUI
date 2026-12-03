@@ -3,6 +3,13 @@ import Strata
 import XCTest
 @testable import StrataShowcase
 
+#if canImport(PreviewHostKit)
+import PreviewHostKit
+#endif
+#if canImport(FinPreviewCatalog)
+import FinPreviewCatalog
+#endif
+
 final class StrataShowcaseTests: XCTestCase {
     func testEveryBrandThemeStateAndSectionResolves() throws {
         for brand in ShowcaseBrand.allCases {
@@ -129,4 +136,38 @@ final class StrataShowcaseTests: XCTestCase {
         XCTAssertEqual(numberSlot.displayValue, "8")
         XCTAssertEqual(numberSlot.unitLabel, "reps")
     }
+
+    #if canImport(PreviewHostKit)
+    @MainActor
+    func testPreviewHostCatalogRegistersStrataAndHostControls() throws {
+        let entries = DemoUIPreviewHostCatalog.defaultEntries
+        XCTAssertTrue(entries.contains { $0.id == "strata" })
+
+        let controller = FourUpPreviewHostController(initiallyExpanded: true)
+        controller.speedMultiplier = .x0_35
+        controller.colorScheme = .light
+        controller.toggleAllExpanded(animated: false)
+
+        XCTAssertEqual(controller.speedMultiplier, .x0_35)
+        XCTAssertEqual(controller.colorScheme, .light)
+        XCTAssertFalse(controller.allExpanded)
+        XCTAssertTrue(controller.expandedByVariant.values.allSatisfy { !$0 })
+
+        let firstID = try XCTUnwrap(controller.variants.first?.id)
+        controller.toggleExpanded(for: firstID, animated: false)
+        XCTAssertTrue(controller.isExpanded(for: firstID))
+    }
+    #endif
+
+    #if canImport(FinPreviewCatalog)
+    @MainActor
+    func testPreviewHostCatalogIncludesFinancialPreview() throws {
+        let entry = try XCTUnwrap(
+            DemoUIPreviewHostCatalog.defaultEntries.first { $0.id == "financial" }
+        )
+        XCTAssertEqual(entry.title, "Financial")
+        XCTAssertEqual(entry.platform, .universal)
+        XCTAssertFalse(String(describing: entry.makeView()).isEmpty)
+    }
+    #endif
 }

@@ -57,6 +57,14 @@ swift run --package-path app StrataShowcaseApp --export-screenshots /tmp/strata-
 
 `app/Package.swift` 固定消费 `shared-design-system` 的 exact revision，并通过 `Strata` 与 `DesignTokens` 提供五品牌、双外观、Solid/Glass 和四数据状态的组件目录。
 
+在相邻 sibling checkout 同时存在时，`StrataShowcaseApp` 还提供 Preview Host
+模式：通过 `PreviewHostKit` 挂载 Strata 与 Financial 目录，并保留 120Hz
+倍率、Dark/Light、Toggle All 和 SELECT / STAR / NOTES 回执。导出预览主机：
+
+```sh
+swift run --package-path app StrataShowcaseApp --export-preview-host /tmp/demoUI-preview-host
+```
+
 共享设计系统同步与本地 live-link：
 
 ```sh

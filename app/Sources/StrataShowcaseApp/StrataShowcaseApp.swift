@@ -10,9 +10,24 @@ import AppKit
 import Darwin
 #endif
 
+enum DemoUIMode: String, CaseIterable, Identifiable {
+    case previewHost
+    case strataShowcase
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .previewHost: "Preview Host"
+        case .strataShowcase: "Strata Showcase"
+        }
+    }
+}
+
 @main
 struct StrataShowcaseApp: App {
     private let exportDirectory: URL?
+    private let previewHostExportDirectory: URL?
     private let launchConfiguration: StrataShowcaseConfiguration?
     private let launchError: String?
 
@@ -30,17 +45,28 @@ struct StrataShowcaseApp: App {
         } else {
             exportDirectory = nil
         }
+        if let index = CommandLine.arguments.firstIndex(of: "--export-preview-host"),
+           CommandLine.arguments.indices.contains(index + 1) {
+            previewHostExportDirectory = URL(fileURLWithPath: CommandLine.arguments[index + 1], isDirectory: true)
+        } else {
+            previewHostExportDirectory = nil
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            if let exportDirectory {
+            if let previewHostExportDirectory {
+                Color.clear
+                    .task {
+                        await exportPreviewHost(to: previewHostExportDirectory)
+                    }
+            } else if let exportDirectory {
                 Color.clear
                     .task {
                         await exportScreenshots(to: exportDirectory)
                     }
             } else if let launchConfiguration {
-                StrataShowcaseRootView(configuration: launchConfiguration)
+                DemoUIRootView(configuration: launchConfiguration)
             } else {
                 Text(launchError ?? "Unable to resolve showcase configuration.")
                     .padding()
@@ -48,6 +74,34 @@ struct StrataShowcaseApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 1200, height: 860)
+        #endif
+    }
+
+    @MainActor
+    private func exportPreviewHost(to directory: URL) async {
+        #if os(macOS) && canImport(PreviewHostKit)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let receiptURL = directory.appendingPathComponent("preview-host-receipt.json")
+            let content = DemoUIPreviewHostView(receiptFileURL: receiptURL)
+                .frame(width: 1200, height: 860, alignment: .topLeading)
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 2
+            guard let image = renderer.nsImage,
+                  let tiff = image.tiffRepresentation,
+                  let bitmap = NSBitmapImageRep(data: tiff),
+                  let png = bitmap.representation(using: .png, properties: [:]) else {
+                throw ScreenshotExportError.renderingFailed("preview-host")
+            }
+            try png.write(to: directory.appendingPathComponent("preview-host.png"))
+            exit(0)
+        } catch {
+            fputs("Preview host export failed: \(error)\n", stderr)
+            exit(1)
+        }
+        #else
+        fputs("Preview host export requires macOS and PreviewHostKit.\n", stderr)
+        exit(1)
         #endif
     }
 

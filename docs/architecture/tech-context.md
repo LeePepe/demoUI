@@ -21,14 +21,17 @@ red_lines:
 | Layer | Responsibility | tech-context | depends_on |
 | --- | --- | --- | --- |
 | Prototype | Historical browser theme workbench and its design evidence | `prototype/tech-context.md` | (none) |
-| ShowcaseApp | Native SwiftUI Strata component showcase consuming shared-design-system | `app/tech-context.md` | (none) |
+| ShowcaseApp | Native SwiftUI Strata showcase and optional PreviewHostKit/FinPreviewCatalog host | `app/tech-context.md` | (none) |
 
 The root map itself is excluded by the resolver. Support entries are explicit
 non-layer material with the checks named above. The verify script is support
 wiring, not a hidden source directory. Prototype remains the historical browser
 workbench and design evidence. ShowcaseApp owns `app/**`, provides the native
-SwiftUI Strata showcase, and consumes `LeePepe/shared-design-system` one-way
-through its pinned `Strata` and `DesignTokens` products.
+SwiftUI Strata showcase and standalone preview host, and consumes
+`LeePepe/shared-design-system` one-way through its pinned `Strata` and
+`DesignTokens` products. Optional `PreviewHostKit` and `FinPreviewCatalog`
+dependencies are discovered only from validated relative sibling paths and are
+absent from the committed lockfile.
 
 The historical browser layer imports only its local token module. It does not
 consume the Swift package, and its palettes are not production token authority.
