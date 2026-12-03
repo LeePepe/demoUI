@@ -1,7 +1,16 @@
 import DesignTokens
+import Foundation
 import Strata
+import SwiftUI
 import XCTest
 @testable import StrataShowcase
+
+#if canImport(PreviewHostKit)
+import PreviewHostKit
+#endif
+#if canImport(FinPreviewCatalog)
+import FinPreviewCatalog
+#endif
 
 final class StrataShowcaseTests: XCTestCase {
     func testEveryBrandThemeStateAndSectionResolves() throws {
@@ -129,4 +138,67 @@ final class StrataShowcaseTests: XCTestCase {
         XCTAssertEqual(numberSlot.displayValue, "8")
         XCTAssertEqual(numberSlot.unitLabel, "reps")
     }
+
+    #if canImport(PreviewHostKit)
+    @MainActor
+    func testPreviewHostCatalogRegistersStrataAndHostControls() throws {
+        let entries = DemoUIPreviewHostCatalog.defaultEntries
+        XCTAssertTrue(entries.contains { $0.id == "strata" })
+
+        let controller = FourUpPreviewHostController(initiallyExpanded: true)
+        controller.speedMultiplier = .x0_35
+        controller.colorScheme = .light
+        controller.toggleAllExpanded(animated: false)
+
+        XCTAssertEqual(controller.speedMultiplier, .x0_35)
+        XCTAssertEqual(controller.colorScheme, .light)
+        XCTAssertFalse(controller.allExpanded)
+        XCTAssertTrue(controller.expandedByVariant.values.allSatisfy { !$0 })
+
+        let firstID = try XCTUnwrap(controller.variants.first?.id)
+        controller.toggleExpanded(for: firstID, animated: false)
+        XCTAssertTrue(controller.isExpanded(for: firstID))
+    }
+    #endif
+
+    #if canImport(FinPreviewCatalog)
+    @MainActor
+    func testPreviewHostCatalogIncludesFinancialPreview() throws {
+        let entry = try XCTUnwrap(
+            DemoUIPreviewHostCatalog.defaultEntries.first { $0.id == "financial" }
+        )
+        XCTAssertEqual(entry.title, "Financial")
+        XCTAssertEqual(entry.platform, .universal)
+        XCTAssertFalse(String(describing: entry.makeView()).isEmpty)
+    }
+    #endif
+
+    #if os(macOS) && canImport(PreviewHostKit) && canImport(FinPreviewCatalog)
+    @MainActor
+    func testFinancialPreviewHostImageRendererIsNonBlank() {
+        let view = DemoUIPreviewHostView(
+            rendersWithoutScrollView: true,
+            initialSelectedEntryID: "financial"
+        )
+        .frame(width: 1_720, height: 1_080, alignment: .topLeading)
+
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        renderer.proposedSize = ProposedViewSize(width: 1_720, height: 1_080)
+
+        guard let image = renderer.nsImage else {
+            XCTFail("ImageRenderer returned no NSImage")
+            return
+        }
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let data = cgImage.dataProvider?.data as Data? else {
+            XCTFail("ImageRenderer returned no raster data")
+            return
+        }
+
+        XCTAssertGreaterThan(cgImage.width, 0)
+        XCTAssertGreaterThan(cgImage.height, 0)
+        XCTAssertTrue(data.contains { $0 != 0 }, "Financial preview host must not be blank")
+    }
+    #endif
 }

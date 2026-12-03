@@ -8,11 +8,29 @@ import StrataShowcase
 #if os(macOS)
 import AppKit
 import Darwin
+#if canImport(PreviewHostKit)
+import PreviewHostKit
 #endif
+#endif
+
+enum DemoUIMode: String, CaseIterable, Identifiable {
+    case previewHost
+    case strataShowcase
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .previewHost: "Preview Host"
+        case .strataShowcase: "Strata Showcase"
+        }
+    }
+}
 
 @main
 struct StrataShowcaseApp: App {
     private let exportDirectory: URL?
+    private let previewHostExportDirectory: URL?
     private let launchConfiguration: StrataShowcaseConfiguration?
     private let launchError: String?
 
@@ -30,17 +48,28 @@ struct StrataShowcaseApp: App {
         } else {
             exportDirectory = nil
         }
+        if let index = CommandLine.arguments.firstIndex(of: "--export-preview-host"),
+           CommandLine.arguments.indices.contains(index + 1) {
+            previewHostExportDirectory = URL(fileURLWithPath: CommandLine.arguments[index + 1], isDirectory: true)
+        } else {
+            previewHostExportDirectory = nil
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            if let exportDirectory {
+            if let previewHostExportDirectory {
+                Color.clear
+                    .task {
+                        await exportPreviewHost(to: previewHostExportDirectory)
+                    }
+            } else if let exportDirectory {
                 Color.clear
                     .task {
                         await exportScreenshots(to: exportDirectory)
                     }
             } else if let launchConfiguration {
-                StrataShowcaseRootView(configuration: launchConfiguration)
+                DemoUIRootView(configuration: launchConfiguration)
             } else {
                 Text(launchError ?? "Unable to resolve showcase configuration.")
                     .padding()
@@ -48,6 +77,52 @@ struct StrataShowcaseApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 1200, height: 860)
+        #endif
+    }
+
+    @MainActor
+    private func exportPreviewHost(to directory: URL) async {
+        #if os(macOS) && canImport(PreviewHostKit)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let receiptURL = directory.appendingPathComponent("preview-host-receipt.json")
+            let receiptWriter = PreviewSelectionReceiptWriter(fileURL: receiptURL)
+            try receiptWriter.updateHostEnvironment(
+                speedMultiplier: .x1_0,
+                appearance: "dark",
+                allExpanded: true
+            )
+
+            let exports = [
+                (name: "preview-host", entryID: "financial"),
+                (name: "preview-host-strata", entryID: "strata")
+            ]
+            for export in exports {
+                let content = DemoUIPreviewHostView(
+                    rendersWithoutScrollView: true,
+                    initialSelectedEntryID: export.entryID,
+                    receiptFileURL: receiptURL
+                )
+                .frame(width: 1_720, height: 1_080, alignment: .topLeading)
+                let renderer = ImageRenderer(content: content)
+                renderer.scale = 2
+                renderer.proposedSize = ProposedViewSize(width: 1_720, height: 1_080)
+                guard let image = renderer.nsImage,
+                      let tiff = image.tiffRepresentation,
+                      let bitmap = NSBitmapImageRep(data: tiff),
+                      let png = bitmap.representation(using: .png, properties: [:]) else {
+                    throw ScreenshotExportError.renderingFailed(export.name)
+                }
+                try png.write(to: directory.appendingPathComponent("\(export.name).png"))
+            }
+            exit(0)
+        } catch {
+            fputs("Preview host export failed: \(error)\n", stderr)
+            exit(1)
+        }
+        #else
+        fputs("Preview host export requires macOS and PreviewHostKit.\n", stderr)
+        exit(1)
         #endif
     }
 

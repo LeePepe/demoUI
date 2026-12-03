@@ -5,9 +5,10 @@
 [The root layer map](architecture/tech-context.md) and its layer leaves own
 paths, interfaces and dependency direction. The runtime includes the historical
 static browser prototype and the native `ShowcaseApp` SwiftUI showcase.
-`ShowcaseApp` consumes the pinned `LeePepe/shared-design-system` package and its
-native build/showcase verification runs through `swift test --package-path app`
-via `scripts/verify`.
+`ShowcaseApp` consumes the pinned `LeePepe/shared-design-system` package and,
+when validated sibling checkouts are present, mounts `PreviewHostKit` and
+`FinPreviewCatalog` in its standalone preview host. Native build/showcase
+verification runs through `swift test --package-path app` via `scripts/verify`.
 
 ## PR kinds
 
